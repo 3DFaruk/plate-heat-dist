@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steady-State Heat Distribution in a Metal Plate</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="page-head">
+    <div>
+      <h1 data-t="title"></h1>
+      <p data-t="intro"></p>
+    </div>
+    <div class="segmented" id="lang" role="group" aria-label="Language / Dil">
+      <button type="button" data-lang="tr" lang="tr">Türkçe</button>
+      <button type="button" data-lang="en" lang="en">English</button>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="h-plate">
+      <h2 id="h-plate" data-t="hPlate"></h2>
+      <p data-t="pPlate"></p>
+
+      <div class="controls">
+        <div class="field">
+          <span data-t="method" id="method-label"></span>
+          <div class="segmented" id="method" role="group" aria-labelledby="method-label">
+            <button type="button" data-method="gauss" data-t="gauss"></button>
+            <button type="button" data-method="jacobi" data-t="jacobi"></button>
+            <button type="button" data-method="seidel" data-t="seidel"></button>
+          </div>
+        </div>
+        <label class="field">
+          <span data-t="tolerance"></span>
+          <select id="tol">
+            <option value="1e-2">10⁻²</option>
+            <option value="1e-4">10⁻⁴</option>
+            <option value="1e-6" selected>10⁻⁶</option>
+            <option value="1e-8">10⁻⁸</option>
+          </select>
+        </label>
+        <button type="button" id="reset" data-t="reset"></button>
+      </div>
+
+      <div class="views">
+        <div class="plate-col">
+          <div class="plate-wrap">
+            <label class="edge top"><span data-t="top"></span><input type="number" id="top" value="100" min="-273.15" max="5000" step="any"></label>
+            <label class="edge left"><span data-t="left"></span><input type="number" id="left" value="50" min="-273.15" max="5000" step="any"></label>
+            <div class="plate" id="plate">
+              <canvas id="heat" width="240" height="240" aria-hidden="true"></canvas>
+            </div>
+            <label class="edge right"><span data-t="right"></span><input type="number" id="right" value="75" min="-273.15" max="5000" step="any"></label>
+            <label class="edge bottom"><span data-t="bottom"></span><input type="number" id="bottom" value="0" min="-273.15" max="5000" step="any"></label>
+          </div>
+          <p class="error" id="error" role="alert"></p>
+          <div class="scale"><span id="lo"></span><div id="ramp"></div><span id="hi"></span></div>
+        </div>
+        <div class="plot" id="surface"></div>
+      </div>
+
+      <div class="player" id="player">
+        <button type="button" id="play"></button>
+        <input type="range" id="iter" min="0" value="0">
+        <output id="iter-out" for="iter"></output>
+      </div>
+      <p class="note" data-t="interp"></p>
+    </section>
+
+    <section aria-labelledby="h-matrix">
+      <h2 id="h-matrix" data-t="hMatrix"></h2>
+      <p data-t="pMatrix1"></p>
+      <div class="math" id="stencil"></div>
+      <p data-t="pMatrix2"></p>
+      <div class="segmented" id="points" role="group"></div>
+      <div class="derive" id="derive"></div>
+      <div class="scroll" id="system"></div>
+      <p class="note" data-t="pMatrix3"></p>
+    </section>
+
+    <section aria-labelledby="h-conv">
+      <h2 id="h-conv" data-t="hConv"></h2>
+      <p data-t="pConv"></p>
+      <div class="two">
+        <div class="scroll" id="dominance"></div>
+        <ul class="checks" id="checks"></ul>
+      </div>
+      <p class="verdict" id="verdict"></p>
+    </section>
+
+    <section aria-labelledby="h-solve">
+      <h2 id="h-solve"></h2>
+      <p id="solve-text"></p>
+      <div class="math" id="solve-formula"></div>
+      <div class="player" id="gauss-player">
+        <button type="button" id="prev" data-t="prev"></button>
+        <button type="button" id="next" data-t="next"></button>
+        <output id="gauss-out"></output>
+      </div>
+      <p id="gauss-note"></p>
+      <div class="scroll tall" id="solve-table"></div>
+    </section>
+
+    <section aria-labelledby="h-cmp">
+      <h2 id="h-cmp" data-t="hCmp"></h2>
+      <p data-t="pCmp"></p>
+      <div class="scroll" id="compare"></div>
+      <h3 data-t="hChart"></h3>
+      <div class="plot short" id="chart"></div>
+      <p id="chart-note"></p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.3/plotly.min.js"></script>
+  <script src="solver.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
