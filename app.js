@@ -76,18 +76,6 @@ function compute() {
 
 const shownX = () => (state.method === "gauss" ? model.gauss.x : model[state.method].history[state.iter].x);
 
-// 5x5 grid of the plate including its edges.
-function fullGrid(x) {
-  const { top, bottom, left, right } = state.edges;
-  const mid = (a, b) => (a + b) / 2;
-  const row = (i) => [left, x[3 * i], x[3 * i + 1], x[3 * i + 2], right];
-  return [
-    [mid(top, left), top, top, top, mid(top, right)],
-    row(0), row(1), row(2),
-    [mid(bottom, left), bottom, bottom, bottom, mid(bottom, right)],
-  ];
-}
-
 function range() {
   const v = Object.values(state.edges);
   const lo = Math.min(...v), hi = Math.max(...v);
@@ -108,14 +96,15 @@ function heatColor(f) {
 
 function drawPlate() {
   const x = shownX();
-  const g = fullGrid(x);
+  const g = Solver.smoothField(x, state.edges);
+  const cells = g.length - 1;
   const [lo, hi] = range();
   const cv = $("heat"), ctx = cv.getContext("2d");
   const size = cv.width, img = ctx.createImageData(size, size);
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
-      const u = (px / (size - 1)) * 4, v = (py / (size - 1)) * 4;
-      const j = Math.min(3, Math.floor(u)), i = Math.min(3, Math.floor(v));
+      const u = (px / (size - 1)) * cells, v = (py / (size - 1)) * cells;
+      const j = Math.min(cells - 1, Math.floor(u)), i = Math.min(cells - 1, Math.floor(v));
       const a = u - j, c = v - i;
       const val = (1 - c) * ((1 - a) * g[i][j] + a * g[i][j + 1]) + c * ((1 - a) * g[i + 1][j] + a * g[i + 1][j + 1]);
       img.data.set([...heatColor((val - lo) / (hi - lo)), 255], 4 * (py * size + px));
@@ -137,14 +126,14 @@ const CONFIG = { displayModeBar: false, responsive: true, scrollZoom: false };
 
 function drawSurface(g, x, lo, hi) {
   if (!window.Plotly) { $("surface").textContent = t("noPlot"); return; }
-  const pos = [0, 1, 2, 3, 4];
+  const pos = g.map((_, i) => (4 * i) / (g.length - 1));
   // Iterations start from 0, so the axis has to include it.
   const all = state.method === "gauss" ? [lo, hi] : [lo, hi, 0];
   const zlo = Math.min(...all), zhi = Math.max(...all), pad = (zhi - zlo) * 0.04;
   const axis = (a, b) => ({ title: "", tickvals: [0, 4], ticktext: [a, b], range: [0, 4], showspikes: false, gridcolor: "#dce1e5" });
   Plotly.react("surface", [
     {
-      type: "surface", x: pos, y: [4, 3, 2, 1, 0], z: g, cmin: lo, cmax: hi, colorscale: RAMP, showscale: false,
+      type: "surface", x: pos, y: pos.map((p) => 4 - p), z: g, cmin: lo, cmax: hi, colorscale: RAMP, showscale: false,
       contours: { x: { highlight: false }, y: { highlight: false }, z: { highlight: false } },
       hovertemplate: "%{z:.2f} °C<extra></extra>",
     },

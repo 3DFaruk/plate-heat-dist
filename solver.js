@@ -201,7 +201,65 @@ const Solver = (() => {
     };
   }
 
-  return { N, buildSystem, gauss, jacobi, gaussSeidel, analyse, residual, normInf };
+  /*
+   * Smooth picture of the plate: thin-plate spline RBF interpolation,
+   *   s(p) = sum w_j phi(|p - p_j|) + c0 + c1 x + c2 y,   phi(r) = r^2 ln r,
+   * the default kernel of SciPy's RBFInterpolator. It is used for drawing only.
+   *
+   * Nodes are the 9 computed points plus samples of the known edges. The result is
+   * linear in the 13 inputs (9 temperatures, 4 edges), so one basis field per input
+   * is computed once and later pictures are just weighted sums of those fields.
+   */
+  const RES = 61; // drawing grid is RES x RES, over coordinates 0..4
+  let basis = null;
+
+  function rbfBasis() {
+    const nodes = []; // each node: position and its value in terms of the inputs
+    const T = 0, TOP = 9, BOTTOM = 10, LEFT = 11, RIGHT = 12;
+    for (let k = 0; k < 9; k++) nodes.push({ x: (k % 3) + 1, y: Math.floor(k / 3) + 1, of: [[T + k, 1]] });
+    for (let s = 0.25; s < 4; s += 0.25) {
+      nodes.push({ x: s, y: 0, of: [[TOP, 1]] }, { x: s, y: 4, of: [[BOTTOM, 1]] });
+      nodes.push({ x: 0, y: s, of: [[LEFT, 1]] }, { x: 4, y: s, of: [[RIGHT, 1]] });
+    }
+    // A corner is the average of its two edges.
+    nodes.push({ x: 0, y: 0, of: [[TOP, 0.5], [LEFT, 0.5]] }, { x: 4, y: 0, of: [[TOP, 0.5], [RIGHT, 0.5]] });
+    nodes.push({ x: 0, y: 4, of: [[BOTTOM, 0.5], [LEFT, 0.5]] }, { x: 4, y: 4, of: [[BOTTOM, 0.5], [RIGHT, 0.5]] });
+
+    const n = nodes.length;
+    const phi = (r) => (r === 0 ? 0 : r * r * Math.log(r));
+    const terms = (x, y) => [...nodes.map((p) => phi(Math.hypot(x - p.x, y - p.y))), 1, x, y];
+
+    // [ Phi  P ] [w]   [values]     The diagonal of Phi is zero, so here
+    // [ P^T  0 ] [c] = [  0   ]     partial pivoting really is necessary.
+    const M = nodes.map((p) => terms(p.x, p.y));
+    for (const row of [() => 1, (p) => p.x, (p) => p.y]) M.push([...nodes.map(row), 0, 0, 0]);
+
+    const weights = Array.from({ length: 13 }, (_, input) => {
+      const rhs = Array(n + 3).fill(0);
+      nodes.forEach((p, i) => p.of.forEach(([k, share]) => { if (k === input) rhs[i] = share; }));
+      return gauss(M, rhs).x;
+    });
+
+    const at = (i) => (4 * i) / (RES - 1);
+    return Array.from({ length: RES }, (_, i) => Array.from({ length: RES }, (_, j) => {
+      const row = terms(at(j), at(i));
+      return weights.map((w) => w.reduce((s, v, k) => s + v * row[k], 0));
+    }));
+  }
+
+  function smoothField(x, { top, bottom, left, right }) {
+    basis ??= rbfBasis();
+    const input = [...x, top, bottom, left, right];
+    // RBF can overshoot the data by a few percent. Steady-state temperatures cannot
+    // leave the range of the data (maximum principle), so the picture is clamped.
+    const lo = Math.min(...input), hi = Math.max(...input);
+    return basis.map((row) => row.map((b) => {
+      const v = b.reduce((s, c, k) => s + c * input[k], 0);
+      return Math.min(hi, Math.max(lo, v));
+    }));
+  }
+
+  return { N, smoothField, buildSystem, gauss, jacobi, gaussSeidel, analyse, residual, normInf };
 })();
 
 if (typeof module !== "undefined") module.exports = Solver;
